@@ -41,7 +41,7 @@
             pname = "scip-go";
             inherit version;
             src = ./.;
-            vendorHash = "sha256-8lWaGW9mCFtwJiHuB4WeIkkUeoPcbXKiXWTeUrACo54=";
+            vendorHash = "sha256-mELMojkn1e/2IunZqf+FoBAOPqbjYC+whGwtwAc4geI=";
             subPackages = [ "cmd/scip-go" ];
             env.CGO_ENABLED = 0;
             checkPhase = "go test ./...";
