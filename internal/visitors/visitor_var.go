@@ -101,6 +101,21 @@ func (v *varVisitor) Visit(n ast.Node) (w ast.Visitor) {
 
 		return nil
 
+	case *ast.FuncLit:
+		// The parameters and body of a function literal are only visible inside
+		// it, so its definitions are local symbols, like in a declared function.
+		// Fields of an anonymous struct it returns can be used from elsewhere.
+		if node.Type.Results != nil {
+			for _, result := range node.Type.Results.List {
+				v.walkAnonymousTypeFields(result.Type)
+			}
+		}
+		return nil
+
+	case *ast.FuncType:
+		// Parameter names do not define anything outside of the type.
+		return nil
+
 	case *ast.Field:
 		// I think the only case of this is embedded fields.
 		if len(node.Names) == 0 {
