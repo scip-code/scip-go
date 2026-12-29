@@ -162,9 +162,12 @@ func collectDeclarationRanges(pkg *packages.Package, file *ast.File) map[token.P
 // Implements ast.Visitor
 var _ ast.Visitor = &fileVisitor{}
 
-func (v *fileVisitor) createNewLocalSymbol(pos token.Pos, obj types.Object) string {
-	if _, ok := v.locals[pos]; ok {
-		panic("Cannot create a new local symbol for an ident that has already been created")
+// localSymbol returns the local symbol for the object declared at pos, creating
+// it on first use. That can be a reference: a type parameter constraint can use
+// a parameter that is declared after it, and a goto can jump to a later label.
+func (v *fileVisitor) localSymbol(pos token.Pos, obj types.Object) string {
+	if local, ok := v.locals[pos]; ok {
+		return local.Symbol
 	}
 
 	symbol := fmt.Sprintf("local %d", len(v.locals))
@@ -175,6 +178,19 @@ func (v *fileVisitor) createNewLocalSymbol(pos token.Pos, obj types.Object) stri
 	}
 
 	return symbol
+}
+
+// isAlwaysLocal reports whether obj can only be used in the declaration that
+// contains it, so that its symbol is local even before its definition is seen.
+func isAlwaysLocal(obj types.Object) bool {
+	switch obj := obj.(type) {
+	case *types.Label:
+		return true
+	case *types.TypeName:
+		_, isTypeParam := obj.Type().(*types.TypeParam)
+		return isTypeParam
+	}
+	return false
 }
 
 func (v *fileVisitor) Visit(n ast.Node) ast.Visitor {
@@ -261,7 +277,7 @@ func (v *fileVisitor) Visit(n ast.Node) ast.Visitor {
 
 		// Short circuit on case clauses
 		if obj, ok := v.caseClauses[node.Pos()]; ok {
-			symName := v.createNewLocalSymbol(obj.Pos(), obj)
+			symName := v.localSymbol(obj.Pos(), obj)
 			v.newDefinition(symName, scipRange(startPosition, endPosition, obj), nil, false)
 			return nil
 		}
@@ -277,7 +293,7 @@ func (v *fileVisitor) Visit(n ast.Node) ast.Visitor {
 			} else if globalSymbol, ok := v.globalSymbols.GetSymbol(v.pkg, def.Pos()); ok {
 				symName = globalSymbol
 			} else {
-				symName = v.createNewLocalSymbol(def.Pos(), def)
+				symName = v.localSymbol(def.Pos(), def)
 			}
 
 			v.newDefinition(
@@ -301,6 +317,8 @@ func (v *fileVisitor) Visit(n ast.Node) ast.Visitor {
 
 			if localSymbol, ok := v.locals[ref.Pos()]; ok {
 				symbol = localSymbol.Symbol
+			} else if isAlwaysLocal(ref) {
+				symbol = v.localSymbol(ref.Pos(), ref)
 			} else {
 				var err error
 				symInfo, ok, err := v.globalSymbols.GetSymbolOfObject(ref)
