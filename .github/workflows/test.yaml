@@ -88,7 +88,7 @@ jobs:
             expect_file: "main.go"
           - name: tailscale
             repo: tailscale/tailscale
-            ref: v1.78.1
+            ref: v1.106.7
             expect_file: "cmd/tailscale/cli/cli.go"
           - name: klauspost-compress
             repo: klauspost/compress
