@@ -212,7 +212,14 @@ func (c *Composer) describeVar(variable *types.Var) []*scip.Descriptor {
 	}
 }
 
+// locateOwner returns the type whose declaration contains the given field.
+//
+// The struct of a type can also be the underlying type of others, for example
+// with `type CounterOpts Opts`, so there can be several types with the field.
+// The one that declares it is the closest one before it.
 func (c *Composer) locateOwner(field *types.Var) *types.TypeName {
+	var owner *types.TypeName
+
 	scope := field.Pkg().Scope()
 	for _, name := range scope.Names() {
 		typeName, ok := scope.Lookup(name).(*types.TypeName)
@@ -230,12 +237,27 @@ func (c *Composer) locateOwner(field *types.Var) *types.TypeName {
 			continue
 		}
 
-		for f := range structType.Fields() {
-			if f == field {
-				return typeName
-			}
+		if !hasField(structType, field) {
+			continue
+		}
+
+		if owner == nil || typeName.Pos() <= field.Pos() &&
+			(owner.Pos() > field.Pos() || owner.Pos() < typeName.Pos()) {
+			owner = typeName
 		}
 	}
 
-	return nil
+	return owner
+}
+
+// hasField reports whether the struct has the given field, or a copy of it. A
+// type declared as an instance of a generic struct has copies of its fields.
+func hasField(structType *types.Struct, field *types.Var) bool {
+	for f := range structType.Fields() {
+		if f == field ||
+			field.Pos().IsValid() && f.Pos() == field.Pos() && f.Name() == field.Name() {
+			return true
+		}
+	}
+	return false
 }
