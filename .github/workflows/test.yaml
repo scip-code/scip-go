@@ -71,7 +71,7 @@ jobs:
             expect_file: "caddy.go"
           - name: syncthing
             repo: syncthing/syncthing
-            ref: v1.30.0
+            ref: v2.2.0
             expect_file: "lib/protocol/protocol.go"
           - name: bazel-gazelle
             repo: bazelbuild/bazel-gazelle
